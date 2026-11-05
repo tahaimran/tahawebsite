@@ -10,6 +10,8 @@ import quizoraIcon from '../assets/apps/quizora/icon.png';
 import quizoraFeature from '../assets/apps/quizora/feature.png';
 import contractionIcon from '../assets/apps/contraction-timer/icon.png';
 import contractionFeature from '../assets/apps/contraction-timer/feature.png';
+import awbahIcon from '../assets/apps/awbah/icon.png';
+import awbahFeature from '../assets/apps/awbah/feature.png';
 
 const shotFiles = import.meta.glob<{ default: ImageMetadata }>('../assets/apps/*/shots/*.png', { eager: true });
 
@@ -66,6 +68,8 @@ export interface App {
   faq: Faq[];
   /** Extra line shown in a callout on the app and policy pages. */
   notice?: string;
+  /** False for an app that shows no ads. Absent means it shows Google AdMob ads. */
+  ads?: boolean;
 }
 
 export const apps: App[] = [
@@ -466,6 +470,94 @@ export const apps: App[] = [
     ],
     notice:
       'Contraction Timer & Kick Count is not a medical device and does not give medical advice. Always follow your midwife’s, doctor’s or hospital’s guidance, and contact them or emergency services if you are worried.',
+  },
+  {
+    slug: 'awbah',
+    name: 'Awbah',
+    title: 'Awbah: Salah, Namaz & Wudu',
+    tagline: 'New Muslim or revert? Learn to pray step by step: prayer times, adhkar, duas.',
+    intro:
+      'Awbah (أوبة, “the return”) is a quiet 30-day companion for coming back to Allah: one short lesson, one small action and a moment to reflect each day, with prayer times, tasbih, adhkar and a step-by-step guide to wudu and salah.',
+    category: 'Lifestyle',
+    audience: 'Ages 13+',
+    playUrl: null,
+    testUrl: null,
+    icon: awbahIcon,
+    feature: awbahFeature,
+    shots: shots('awbah'),
+    shotAlts: [
+      'Come back to Allah, one day at a time: the Today screen with the day’s prayer times',
+      'Small steps, every day: today’s intention and steps',
+      'Watch your path grow: the 30-day path with the days you have completed',
+      'Count dhikr with one tap: the tasbih bead ring',
+      'A calm screen for Qiyam: Night mode in amber on black',
+      'Learn wudu step by step: the Learn screen and daily duas',
+      'See every prayer kept: days shown up, streak and prayers kept',
+      'Prayer times, morning adhkar, daily duas, works offline, stays private',
+    ],
+    colors: { light: '#1A5650', dark: '#8CD3C4', soft: '#D3E5E0', softDark: '#1E3A45' },
+    highlights: ['30-day path', 'Prayer times offline', 'No ads'],
+    features: [
+      {
+        title: 'Learn salah, step by step',
+        points: [
+          'Wudu step by step, then a full 2-rak’ah prayer',
+          'Arabic, transliteration and meaning for each part',
+          'Made for new Muslims, reverts and anyone starting again',
+        ],
+      },
+      {
+        title: 'Pray on time',
+        points: [
+          'Prayer times calculated on your phone, no internet needed',
+          'Pick your city or use your phone’s approximate location',
+          'Tap a prayer to mark it prayed. Miss a day? No resets, no guilt',
+          'Optional daily and prayer-time reminders',
+        ],
+      },
+      {
+        title: 'Dhikr and dua',
+        points: ['A tasbih counter with a bead ring', 'Morning and evening adhkar', 'Daily duas for everyday moments'],
+      },
+      {
+        title: 'A 30-day path back',
+        points: [
+          'One short lesson, one small action and a reflection each day',
+          'Hadith shown with their source and grade',
+          'Quiet milestones and the Hijri date',
+        ],
+      },
+      {
+        title: 'Easy on the eyes',
+        points: ['Light and dark themes', 'Night mode in amber on black for Qiyam', 'English, العربية, اردو, Bahasa Indonesia and Türkçe'],
+      },
+      {
+        title: 'Private by design',
+        points: ['No account, no ads, no analytics', 'Back up to a file you keep and restore it on a new phone'],
+      },
+    ],
+    privacy: [
+      'No account, no sign-in and no developer server.',
+      'Your prayers, journal and progress stay on your phone.',
+      'No ads, no analytics and no trackers. Your location, if you share it, is only used on your phone for prayer times.',
+    ],
+    faq: [
+      {
+        q: 'How are prayer times calculated?',
+        a: 'On your phone, from your city or approximate location, using the calculation method and madhab you choose in Settings (or the usual one for your country). No internet is needed.',
+      },
+      {
+        q: 'How do I move my progress to a new phone?',
+        a: 'Open Settings and save a backup file. Put it somewhere you can reach from the new phone (Drive, email, a USB cable), then restore it from the same screen there.',
+      },
+      {
+        q: 'How do I delete all my data?',
+        a: 'Open Settings and tap Erase all data, then tap again to confirm. Uninstalling the app also removes everything. Nothing is stored on a server.',
+      },
+    ],
+    notice:
+      'Awbah is a companion for learning and practice, not a fatwa service. Where the schools of fiqh differ it says so; for questions about your own situation, please ask a qualified scholar or your local imam.',
+    ads: false,
   },
 ];
 

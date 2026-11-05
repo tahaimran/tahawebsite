@@ -20,7 +20,7 @@ if (!entry) throw new Error(`Missing privacy policy: src/content/privacy/${app.s
 const { Content } = await render(entry);
 ---
 
-<Base title={`Privacy policy: ${app.title}`} description={`How ${app.name} handles your data: what stays on your phone and what the ads collect.`}>
+<Base title={`Privacy policy: ${app.title}`} description={app.ads === false ? `How ${app.name} handles your data: everything stays on your phone.` : `How ${app.name} handles your data: what stays on your phone and what the ads collect.`}>
   <div class="app-theme" style={appStyle(app)}>
     <header class="head">
       <div class="wrap">

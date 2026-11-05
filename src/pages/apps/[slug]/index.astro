@@ -20,7 +20,7 @@ const og = await getImage({ src: app.feature, width: 1024, format: 'png' });
 const facts = [
   ['Category', app.category],
   ['For', app.audience],
-  ['Price', 'Free, with ads'],
+  ['Price', app.ads === false ? 'Free, no ads' : 'Free, with ads'],
   ['Account', 'Not needed'],
   ['Internet', 'Not needed'],
 ];

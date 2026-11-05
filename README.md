@@ -1,21 +1,21 @@
 # tahaimran.com
 
-Taha Imran's personal site: the five Android apps, their privacy policies, support and `app-ads.txt`.
+Taha Imran's personal site: the six Android apps, their privacy policies, support and `app-ads.txt`.
 Static site built with [Astro](https://astro.build) 5. No cookies, no analytics, fonts self-hosted.
 
 ## Pages
 
 | URL | What | Source |
 |---|---|---|
-| `/` | Home: the five apps, how they're made, about | `src/pages/index.astro` |
+| `/` | Home: the six apps, how they're made, about | `src/pages/index.astro` |
 | `/apps/<slug>/` | One page per app: screenshots, features, privacy summary, help | `src/pages/apps/[slug]/index.astro` |
 | `/apps/<slug>/privacy/` | The app's privacy policy (**paste this URL into Play Console**) | `src/content/privacy/<slug>.md` |
 | `/privacy/` | All policies + this website's own privacy note | `src/pages/privacy.astro` |
 | `/support/` | Support email, common answers | `src/pages/support.astro` |
-| `/app-ads.txt` | AdMob seller line (one for all 5 apps) | `public/app-ads.txt` |
+| `/app-ads.txt` | AdMob seller line (one line for the apps with ads; Awbah has none) | `public/app-ads.txt` |
 | `/sitemap-index.xml`, `/robots.txt` | For search engines | generated / `public/` |
 
-Slugs: `habits`, `sipling`, `word-search`, `quizora`, `contraction-timer`.
+Slugs: `habits`, `sipling`, `word-search`, `quizora`, `contraction-timer`, `awbah`.
 
 ## Edit content
 
