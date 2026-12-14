@@ -82,6 +82,21 @@ const facts = [
       {app.notice && <p class="notice">{app.notice}</p>}
     </section>
 
+    {
+      app.slug === 'word-search' && (
+        <section class="wrap block split" aria-labelledby="maker-title">
+          <h2 id="maker-title">Make one for someone</h2>
+          <div class="maker">
+            <p>
+              Type a few names or words on this website and get your own large print word search. Send it by WhatsApp or
+              text, or print it. They play it in the browser, with nothing to install.
+            </p>
+            <a class="button" href="/make-a-word-search/">Make a word search</a>
+          </div>
+        </section>
+      )
+    }
+
     <section class="wrap block split" aria-labelledby="privacy-title">
       <h2 id="privacy-title">Your privacy</h2>
       <div>
@@ -272,6 +287,14 @@ const facts = [
     background: var(--app)
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
       center / contain no-repeat;
+  }
+  .maker p {
+    max-width: 60ch;
+  }
+  .maker .button {
+    margin-top: 20px;
+    background: var(--app);
+    color: var(--app-on);
   }
   .more {
     display: inline-flex;

@@ -12,6 +12,8 @@ Static site built with [Astro](https://astro.build) 5. No cookies, no analytics,
 | `/apps/<slug>/privacy/` | The app's privacy policy (**paste this URL into Play Console**) | `src/content/privacy/<slug>.md` |
 | `/privacy/` | All policies + this website's own privacy note | `src/pages/privacy.astro` |
 | `/support/` | Support email, common answers | `src/pages/support.astro` |
+| `/make-a-word-search/` | Word search maker: type words, send a link or print | `src/pages/make-a-word-search.astro` |
+| `/word-search/` | Plays the puzzle in the link's `#v1.…` part (noindex) | `src/pages/word-search.astro` |
 | `/app-ads.txt` | AdMob seller line (one line for the apps with ads; Awbah has none) | `public/app-ads.txt` |
 | `/sitemap-index.xml`, `/robots.txt` | For search engines | generated / `public/` |
 
@@ -26,6 +28,13 @@ Slugs: `habits`, `sipling`, `word-search`, `quizora`, `contraction-timer`, `awba
 - App art (icon, feature graphic, 8 screenshots) is copied from the app repo's `apps/<app>/store/`;
   re-copy into `src/assets/apps/<slug>/` after new store art. Astro converts them to small WebP files at build time.
 
+## Word search maker
+
+No server: the title, words, level and a seed travel in the link after `#`, and the grid is built again in the browser.
+**`src/lib/wordsearch/v1/` is frozen.** Any change there changes puzzles people have already sent; `npm test` fails if
+a fixed grid moves. For a new puzzle style, copy the folder to `v2`, use the prefix `v2.` and keep `v1` for old links.
+The words people may not type are in `src/lib/wordsearch/filter.ts`, which is free to change.
+
 ## Run and build
 
 ```sh
@@ -33,6 +42,7 @@ npm install
 npm run dev       # http://localhost:4321
 npm run build     # type-checks, then writes the static site to dist/
 npm run preview   # serves dist/
+npm test          # word search: fixed grids, link format, word rules
 ```
 
 ## Deploy

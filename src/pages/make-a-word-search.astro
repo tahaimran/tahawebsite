@@ -1,0 +1,920 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import shareImage from '../assets/wordsearch/share-maker.png';
+import { appStyle, getApp } from '../data/apps';
+import { starts } from '../lib/wordsearch/starts';
+import { DIRECTIONS, STEP, makePuzzle, type Level } from '../lib/wordsearch/v1/generator';
+import { MAX_TITLE } from '../lib/wordsearch/v1/link';
+import { readWords } from '../lib/wordsearch/words';
+import '../styles/wordsearch.css';
+
+const app = getApp('word-search')!;
+
+// The example on the page before anyone types. The script draws the same one.
+const example = starts[0];
+const exampleWords = readWords(example.words).words;
+const puzzle = makePuzzle(exampleWords.map((w) => w.letters), 'easy', 1);
+const rings = puzzle.placed.map((p) => {
+  const n = p.word.length - 1;
+  const { dr, dc } = STEP[p.dir];
+  return { x1: p.col + 0.5, y1: p.row + 0.5, x2: p.col + dc * n + 0.5, y2: p.row + dr * n + 0.5 };
+});
+
+const levels: { id: Level; name: string; text: string }[] = [
+  { id: 'easy', name: 'Easy', text: 'Across and down' },
+  { id: 'medium', name: 'Medium', text: 'Diagonal words too' },
+  { id: 'hard', name: 'Hard', text: 'Backwards words too' },
+];
+
+const questions = [
+  {
+    q: 'Does the other person need to install anything?',
+    a: 'No. The link opens in the browser on any phone, tablet or computer. There is no account and nothing to pay.',
+  },
+  {
+    q: 'Who can see the names I type?',
+    a: 'You, and anyone who has the link. The words sit in the last part of the link, after the # sign, and browsers do not send that part to websites. This page has no cookies and no tracking.',
+  },
+  {
+    q: 'Which words can I use?',
+    a: 'Words of 2 to 15 letters, up to 15 of them. Accents are fine: José goes in the grid as JOSE. A name with a space, like Mary Ann, goes in as one word. Other alphabets do not work yet.',
+  },
+  {
+    q: 'How long does the link work?',
+    a: 'There is no end date. The same link always opens the same puzzle, so you can keep it or send it to several people.',
+  },
+];
+---
+
+<Base
+  title="Free Large Print Word Search Maker | Taha Imran"
+  description="Make a free large print word search from your own names or words. Send it as a link by WhatsApp or text, or print it on A4 or Letter paper. No account."
+  image={shareImage.src}
+>
+  <div class="app-theme" style={appStyle(app)}>
+    <section class="tool">
+      <div class="wrap">
+        <div class="bench">
+          <div class="intro ws-noprint">
+            <h1>Make a large print word search for someone</h1>
+            <p class="lede">Type a few names or words and send the link. They can play it on any phone or computer.</p>
+            <noscript><p class="note">This page needs JavaScript to build the puzzle. Please turn it on and reload.</p></noscript>
+          </div>
+
+          <form class="make ws-noprint" id="maker" autocomplete="off">
+            <fieldset class="starts">
+              <legend>Start with a ready list</legend>
+              <div>
+                {starts.map((s, i) => <button type="button" class="chip" data-start={i}>{s.name}</button>)}
+              </div>
+            </fieldset>
+
+            <div class="field">
+              <label for="words">Your words</label>
+              <p class="hint" id="words-hint">Up to 15 words. Put commas between them, so a name like Mary Ann stays together.</p>
+              <textarea id="words" rows="4" maxlength="1200" spellcheck="false" autocapitalize="words" placeholder="Rose, Jack, Christmas" aria-describedby="words-hint words-count"></textarea>
+              <div class="under">
+                <p id="words-count" role="status">No words yet</p>
+                <button type="button" class="text-button" id="put-back" hidden>Put my words back</button>
+              </div>
+              <p class="hint" id="joined" hidden></p>
+              <ul class="problems" id="problems" aria-live="polite" hidden></ul>
+            </div>
+
+            <div class="field">
+              <label for="title">Title <span class="optional">(optional)</span></label>
+              <input id="title" type="text" maxlength={MAX_TITLE} placeholder="From Grandma" aria-describedby="title-problem" />
+              <p class="problem" id="title-problem" aria-live="polite" hidden></p>
+            </div>
+
+            <fieldset class="levels">
+              <legend>How hard?</legend>
+              <div>
+                {
+                  levels.map((l) => (
+                    <label>
+                      <input type="radio" name="level" value={l.id} checked={l.id === 'easy'} />
+                      <span class="card">
+                        <svg viewBox="-12 -12 24 24" aria-hidden="true">
+                          {DIRECTIONS[l.id].map((d) => (
+                            <path
+                              d="M3.4 0H10.8M8.8 -1.9L10.9 0L8.8 1.9"
+                              transform={`rotate(${(Math.atan2(STEP[d].dr, STEP[d].dc) * 180) / Math.PI})`}
+                            />
+                          ))}
+                        </svg>
+                        <span>
+                          <strong>{l.name}</strong>
+                          <span>{l.text}</span>
+                        </span>
+                      </span>
+                    </label>
+                  ))
+                }
+              </div>
+            </fieldset>
+          </form>
+
+          <section class="preview" aria-labelledby="preview-title">
+            <h2 id="preview-title" class="visually-hidden ws-noprint">Your puzzle</h2>
+            <div class="ws-sheet sheet">
+              <p class="example ws-noprint" id="example">An example. Type your own words and it changes.</p>
+              <p class="ws-title" id="sheet-title" dir="auto">{example.title}</p>
+              <div class="ws-fit">
+                <div class="ws-frame">
+                  <div class="ws-board" id="board" style={`--cols:${puzzle.cols};--rows:${puzzle.rows}`}>
+                    <svg class="ws-rings" viewBox={`0 0 ${puzzle.cols} ${puzzle.rows}`} aria-hidden="true">
+                      {
+                        rings.map((r, i) => (
+                          <g class="ws-ring" data-tone={i % 6}>
+                            <line class="edge" {...r} />
+                            <line class="fill" {...r} />
+                          </g>
+                        ))
+                      }
+                    </svg>
+                    <div class="ws-cells" role="img" aria-label="Preview of the puzzle">
+                      {[...puzzle.cells].map((letter) => <span class="ws-cell">{letter}</span>)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ul class="ws-words" id="sheet-words" aria-label="Words to find">
+                {exampleWords.map((w) => <li><span class="ws-word" dir="auto">{w.show}</span></li>)}
+              </ul>
+              <p class="ws-made ws-print-only">Made at tahaimran.com/make-a-word-search</p>
+            </div>
+            <div class="preview-tools ws-noprint">
+              <label class="switch">
+                <input type="checkbox" id="answers" checked />
+                <span>Ring the words <span class="sub">(only you see this)</span></span>
+              </label>
+              <button type="button" class="text-button" id="mix">Mix the letters again</button>
+            </div>
+          </section>
+
+          <section class="send ws-noprint" aria-labelledby="send-title">
+            <h2 id="send-title">Send it</h2>
+            <div class="buttons">
+              <a class="button main" id="whatsapp" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
+              <button type="button" class="button plain" id="copy">Copy link</button>
+              <button type="button" class="button plain" id="print">Print</button>
+              <button type="button" class="button plain wide" id="share" hidden>Share another way</button>
+            </div>
+            <p class="sent" id="sent" role="status"></p>
+            <div class="field" id="link-field" hidden>
+              <label for="link">Your link</label>
+              <input id="link" type="text" readonly />
+            </div>
+            <p class="saved">
+              Nothing is saved. The puzzle lives inside the link.
+              <a id="try" href="/word-search/">Play it yourself first</a>
+            </p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap more ws-noprint">
+      <section aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="steps">
+          <li>
+            <h3>Type the words</h3>
+            <p>Children, grandchildren, pets, the places you went together. Six to ten words make a good first puzzle.</p>
+          </li>
+          <li>
+            <h3>Send the link</h3>
+            <p>By WhatsApp, text message or email. It is an ordinary link, and the whole puzzle is inside it.</p>
+          </li>
+          <li>
+            <h3>They find the words</h3>
+            <p>They slide a finger across a word, or tap its first and last letter. No timer, and they can make the letters bigger.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="split" aria-labelledby="print-title">
+        <h2 id="print-title">Printing it</h2>
+        <ul class="tips">
+          <li>The puzzle and its word list fit on one page, A4 or Letter, upright.</li>
+          <li>Fewer and shorter words give bigger letters. Eight words or less is a good size for tired eyes.</li>
+          <li>Choose Easy for someone new to word searches. Every word then reads across or down.</li>
+          <li>If the page comes out with a web address on it, turn off “Headers and footers” in the print window.</li>
+        </ul>
+      </section>
+
+      <section class="split" aria-labelledby="questions-title">
+        <h2 id="questions-title">Questions</h2>
+        <div class="faq">
+          {
+            questions.map((item) => (
+              <details>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="app" aria-labelledby="app-title">
+        <Image src={app.icon} alt="" width={88} height={88} densities={[1, 2]} loading="lazy" />
+        <div>
+          <h2 id="app-title">A new puzzle every day</h2>
+          <p>
+            I also make {app.title}, a free Android app with letters up to extra large, no timers, and puzzles that work
+            offline.
+          </p>
+        </div>
+        <a class="button main" href={`/apps/${app.slug}/`}>About the app</a>
+      </section>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { drawLetters, drawWords, ring, setShape, TONES } from '../lib/wordsearch/draw';
+  import { isUnwelcome } from '../lib/wordsearch/filter';
+  import { starts } from '../lib/wordsearch/starts';
+  import { cellsOf, makePuzzle, type Level } from '../lib/wordsearch/v1/generator';
+  import { encodeLink, MAX_SEED, MAX_WORDS } from '../lib/wordsearch/v1/link';
+  import { cleanTitle, readWords } from '../lib/wordsearch/words';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>('maker');
+  const wordsBox = $<HTMLTextAreaElement>('words');
+  const titleBox = $<HTMLInputElement>('title');
+  const problems = $('problems');
+  const titleProblem = $('title-problem');
+  const count = $('words-count');
+  const joined = $('joined');
+  const putBack = $<HTMLButtonElement>('put-back');
+  const board = $('board');
+  const letters = board.querySelector<HTMLElement>('.ws-cells')!;
+  const rings = board.querySelector<SVGElement>('.ws-rings')!;
+  const answers = $<HTMLInputElement>('answers');
+  const sent = $('sent');
+  const linkField = $('link-field');
+  const linkBox = $<HTMLInputElement>('link');
+  const whatsapp = $<HTMLAnchorElement>('whatsapp');
+  const tryIt = $<HTMLAnchorElement>('try');
+
+  const randomSeed = () => crypto.getRandomValues(new Uint16Array(1))[0] & MAX_SEED;
+  let seed = 1;
+  let exampleSeed = 1;
+  /** The last ready list that was put in the boxes, to know whether the person typed something of their own. */
+  let filled = { words: '', title: '' };
+  let own = { words: '', title: '' };
+  let link = '';
+  let message = '';
+  let waiting = 0;
+
+  const level = () => (form.elements.namedItem('level') as RadioNodeList).value as Level;
+  const text = (el: HTMLElement, value: string) => {
+    if (el.textContent !== value) el.textContent = value;
+    el.hidden = value === '';
+  };
+
+  function update(): void {
+    clearTimeout(waiting);
+    const typing = document.activeElement === wordsBox;
+    const read = readWords(wordsBox.value, typing);
+    let title = cleanTitle(titleBox.value);
+    const badTitle = isUnwelcome(title);
+    if (badTitle) title = '';
+
+    const asItems = read.problems.map((p) => {
+      const li = document.createElement('li');
+      li.textContent = p;
+      return li;
+    });
+    if (read.problems.join() !== [...problems.children].map((li) => li.textContent).join()) problems.replaceChildren(...asItems);
+    problems.hidden = read.problems.length === 0;
+    text(titleProblem, badTitle ? 'That title can’t be used here. Please pick a different one.' : '');
+    const n = read.words.length;
+    const countText = n === 0 ? 'No words yet' : `${n} of ${MAX_WORDS} words`;
+    if (count.textContent !== countText) count.textContent = countText;
+    text(joined, read.joined.length ? `Kept as one word: ${read.joined.join(', ')}. A comma splits it.` : '');
+
+    const isExample = n === 0;
+    const words = isExample ? readWords(starts[0].words).words : read.words;
+    const puzzle = makePuzzle(words.map((w) => w.letters), level(), isExample ? exampleSeed : seed);
+    $('example').hidden = !isExample;
+    text($('sheet-title'), isExample && !title ? starts[0].title : title);
+    setShape(board, puzzle, words.map((w) => w.show));
+    drawLetters(letters, puzzle);
+    letters.setAttribute('aria-label', `Preview: ${puzzle.rows} rows of ${puzzle.cols} letters with ${words.length} hidden words`);
+    rings.replaceChildren(
+      ...(answers.checked
+        ? puzzle.placed.map((p, i) => {
+            const cells = cellsOf(p, puzzle.cols);
+            return ring(cells[0], cells[cells.length - 1], puzzle.cols, i % TONES);
+          })
+        : []),
+    );
+    drawWords($('sheet-words'), words.map((w) => w.show));
+
+    const oldLink = link;
+    if (isExample) {
+      link = '';
+      whatsapp.href = 'https://wa.me/';
+      tryIt.href = '/word-search/';
+    } else {
+      const hash = encodeLink({ title, words: words.map((w) => w.show), level: level(), seed });
+      link = new URL(`/word-search/#${hash}`, location.href).href;
+      message = title ? `I made you a word search: ${title}` : 'I made you a word search.';
+      whatsapp.href = `https://wa.me/?text=${encodeURIComponent(`${message}\n${link}`)}`;
+      tryIt.href = link;
+    }
+    if (link !== oldLink) {
+      linkField.hidden = true;
+      sent.textContent = '';
+    }
+    // Kept with this tab only, so the words are still there after coming back from WhatsApp.
+    history.replaceState({ words: wordsBox.value, title: titleBox.value, level: level(), seed, filled }, '');
+  }
+
+  const updateSoon = (ms = 350) => {
+    clearTimeout(waiting);
+    waiting = window.setTimeout(update, ms);
+  };
+
+  /** True when there is a puzzle to send. Otherwise says what is missing. */
+  function ready(): boolean {
+    update();
+    if (link) return true;
+    sent.textContent = 'Type at least one word first.';
+    wordsBox.focus();
+    return false;
+  }
+
+  // Back or reload: the words of this tab.
+  const before = history.state as { words?: string; title?: string; level?: Level; seed?: number; filled?: typeof filled } | null;
+  if (typeof before?.words === 'string' && typeof before.seed === 'number') {
+    wordsBox.value = before.words;
+    titleBox.value = before.title ?? '';
+    seed = before.seed;
+    filled = before.filled ?? filled;
+    const radio = form.querySelector<HTMLInputElement>(`input[value="${before.level}"]`);
+    if (radio) radio.checked = true;
+  } else {
+    seed = randomSeed();
+  }
+  update();
+
+  form.addEventListener('submit', (e) => e.preventDefault());
+  wordsBox.addEventListener('input', () => updateSoon());
+  // Not at once: the preview may change height, and a button would move away under the finger that is pressing it.
+  wordsBox.addEventListener('blur', () => updateSoon(700));
+  titleBox.addEventListener('input', () => updateSoon());
+  form.addEventListener('change', (e) => (e.target as HTMLInputElement).name === 'level' && update());
+  answers.addEventListener('change', update);
+  $('mix').addEventListener('click', () => {
+    seed = randomSeed();
+    exampleSeed = randomSeed();
+    update();
+  });
+
+  for (const button of form.querySelectorAll<HTMLButtonElement>('[data-start]')) {
+    button.addEventListener('click', () => {
+      const start = starts[Number(button.dataset.start)];
+      // Their own words are not lost: they can be put back.
+      if (wordsBox.value.trim() !== '' && wordsBox.value !== filled.words) {
+        own = { words: wordsBox.value, title: titleBox.value };
+        putBack.hidden = false;
+      }
+      if (titleBox.value.trim() === '' || titleBox.value === filled.title) titleBox.value = start.title;
+      wordsBox.value = start.words;
+      filled = { words: start.words, title: start.title };
+      update();
+    });
+  }
+  putBack.addEventListener('click', () => {
+    wordsBox.value = own.words;
+    titleBox.value = own.title;
+    own = { words: '', title: '' };
+    putBack.hidden = true;
+    update();
+    wordsBox.focus();
+  });
+
+  whatsapp.addEventListener('click', (e) => {
+    if (!ready()) e.preventDefault();
+  });
+  tryIt.addEventListener('click', (e) => {
+    if (!ready()) e.preventDefault();
+  });
+
+  $('copy').addEventListener('click', async () => {
+    if (!ready()) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      sent.textContent = 'Link copied. Paste it into a message.';
+    } catch {
+      // Some in-app browsers refuse. Show the link, already selected, and try the old way of copying.
+      linkBox.value = link;
+      linkField.hidden = false;
+      linkBox.focus();
+      linkBox.select();
+      const copied = document.execCommand('copy');
+      sent.textContent = copied ? 'Link copied. Paste it into a message.' : 'Copy the link from the box below.';
+    }
+  });
+
+  if (typeof navigator.share === 'function') {
+    $('share').hidden = false;
+    $('share').addEventListener('click', async () => {
+      if (!ready()) return;
+      try {
+        await navigator.share({ text: message, url: link });
+      } catch {
+        // Closed without sending.
+      }
+    });
+  }
+
+  $('print').addEventListener('click', () => {
+    if (ready()) window.print();
+  });
+</script>
+
+<style>
+  .tool {
+    background: var(--app-soft);
+    padding-block: clamp(28px, 5vw, 64px) clamp(36px, 6vw, 72px);
+  }
+  h1 {
+    font-size: var(--step-3);
+    font-weight: 750;
+    max-width: 20ch;
+  }
+  .tool .lede {
+    margin-top: 14px;
+    max-width: 44ch;
+    color: var(--ink);
+  }
+  .note {
+    margin-top: 16px;
+    font-weight: 600;
+  }
+
+  .bench {
+    display: grid;
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'intro preview' 'make preview' 'send preview';
+    gap: 36px clamp(32px, 6vw, 80px);
+  }
+  .intro {
+    grid-area: intro;
+  }
+  .make {
+    grid-area: make;
+    display: grid;
+    gap: 26px;
+    align-content: start;
+  }
+  .preview {
+    grid-area: preview;
+  }
+  .send {
+    grid-area: send;
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  legend,
+  .field label {
+    display: block;
+    padding: 0;
+    font-size: 1.125rem;
+    font-weight: 650;
+  }
+  .optional {
+    font-weight: 450;
+  }
+  .hint {
+    margin-top: 2px;
+    line-height: 1.45;
+  }
+  textarea,
+  input[type='text'] {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 12px 14px;
+    border: 2px solid var(--ws-frame);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 500 1.25rem/1.45 var(--font-body);
+  }
+  textarea {
+    min-height: 8.2rem;
+    resize: vertical;
+  }
+  input[type='text'] {
+    min-height: 54px;
+  }
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .under {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 16px;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .problems,
+  .problem {
+    margin: 8px 0 0;
+    padding: 12px 14px;
+    border-left: 4px solid var(--ws-e0);
+    border-radius: 4px 12px 12px 4px;
+    background: var(--surface);
+    list-style: none;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .problems:not([hidden]) {
+    display: grid;
+    gap: 8px;
+  }
+
+  .starts > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .chip {
+    min-height: 48px;
+    padding: 0 18px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 600 1.0625rem/1.2 var(--font-body);
+    cursor: pointer;
+  }
+  .chip:hover {
+    border-color: var(--ws-frame);
+  }
+
+  .levels > div {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .levels label {
+    position: relative;
+    display: block;
+  }
+  .levels .card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 60px;
+    padding: 6px 16px 6px 10px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+  }
+  .levels input:hover + .card {
+    border-color: color-mix(in srgb, var(--ws-frame) 45%, transparent);
+  }
+  .levels input:checked + .card {
+    border-color: var(--ws-frame);
+    background: var(--surface);
+  }
+  .levels input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .levels input:focus-visible + .card {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .levels svg {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .levels input:checked + .card svg {
+    stroke: var(--app);
+    stroke-width: 2;
+  }
+  .levels strong {
+    display: block;
+    font-weight: 650;
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+  .levels .card {
+    line-height: 1.3;
+  }
+
+  .sheet {
+    padding: clamp(12px, 3vw, 36px);
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .sheet .ws-board {
+    --cap: 54px;
+  }
+  .example {
+    margin-bottom: 14px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .ws-title {
+    margin-bottom: 18px;
+    font-family: var(--font-display);
+    font-size: var(--step-2);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .sheet .ws-words {
+    justify-content: center;
+    margin-top: 18px;
+  }
+  .preview-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 24px;
+    margin-top: 10px;
+  }
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .switch input {
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    accent-color: var(--app);
+  }
+  .switch .sub {
+    font-weight: 450;
+  }
+  .text-button {
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 600 1.0625rem/1.2 var(--font-body);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .text-button:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .send h2 {
+    font-size: var(--step-2);
+  }
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .button {
+    justify-content: center;
+    min-height: 56px;
+    border: 0;
+    font: 650 1.125rem/1.2 var(--font-body);
+    text-align: center;
+    cursor: pointer;
+  }
+  .button[hidden] {
+    display: none;
+  }
+  .button.main {
+    background: var(--app);
+    color: var(--app-on);
+  }
+  .buttons .main,
+  .buttons .wide {
+    grid-column: 1 / -1;
+  }
+  .button.plain {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--ws-frame);
+  }
+  .sent {
+    margin-top: 10px;
+    min-height: 1.6em;
+    font-weight: 600;
+  }
+  .send .field {
+    margin: 4px 0 12px;
+  }
+  .saved {
+    max-width: 44ch;
+  }
+  .saved a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .more section {
+    margin-top: clamp(56px, 8vw, 96px);
+  }
+  .more h2 {
+    font-size: var(--step-3);
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px 40px;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  .steps li {
+    counter-increment: step;
+  }
+  .steps h3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: var(--step-1);
+  }
+  /* The step number sits in a ring, like a found letter. */
+  .steps h3::before {
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: 3px solid var(--edge);
+    border-radius: 50%;
+    background: var(--fill);
+    font-family: var(--font-body);
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+  .steps li:nth-child(1) {
+    --edge: var(--ws-e0);
+    --fill: var(--ws-f0);
+  }
+  .steps li:nth-child(2) {
+    --edge: var(--ws-e1);
+    --fill: var(--ws-f1);
+  }
+  .steps li:nth-child(3) {
+    --edge: var(--ws-e2);
+    --fill: var(--ws-f2);
+  }
+  .steps p {
+    margin-top: 12px;
+    color: var(--muted);
+    max-width: 38ch;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 16px 48px;
+  }
+  .tips {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding-left: 1.1em;
+    max-width: 60ch;
+  }
+  .tips li::marker {
+    color: var(--app);
+  }
+  .faq {
+    border-top: 1px solid var(--line);
+    max-width: 64ch;
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    min-height: 56px;
+    padding-block: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: '+';
+    flex: none;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--app);
+    transition: transform 0.2s ease;
+  }
+  details[open] summary::after {
+    transform: rotate(45deg);
+  }
+  details p {
+    padding-bottom: 18px;
+    color: var(--muted);
+  }
+  .app {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 20px 28px;
+    padding: clamp(22px, 4vw, 36px);
+    border-radius: var(--radius-l);
+    background: var(--app-soft);
+  }
+  .app img {
+    width: 88px;
+    height: 88px;
+    border-radius: 24%;
+  }
+  .app h2 {
+    font-size: var(--step-2);
+  }
+  .app p {
+    margin-top: 8px;
+    max-width: 52ch;
+  }
+
+  @media (max-width: 900px) {
+    .bench {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      grid-template-areas: 'intro' 'make' 'preview' 'send';
+      gap: 32px;
+    }
+  }
+  @media (max-width: 760px) {
+    .steps,
+    .split,
+    .app {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 420px) {
+    /* More width for the letters on a small phone. */
+    .sheet {
+      margin-inline: -10px;
+    }
+  }
+
+  @media print {
+    .tool,
+    .tool .wrap,
+    .bench {
+      display: block;
+      margin: 0;
+      padding: 0;
+      max-width: none;
+      background: none;
+    }
+  }
+</style>

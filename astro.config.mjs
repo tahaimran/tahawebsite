@@ -10,5 +10,6 @@ export default defineConfig({
     '/apps/': '/#apps',
     '/testing/': '/#apps',
   },
-  integrations: [sitemap()],
+  // The player page only makes sense with a shared link, so it stays out of search.
+  integrations: [sitemap({ filter: (page) => page !== 'https://www.tahaimran.com/word-search/' })],
 });

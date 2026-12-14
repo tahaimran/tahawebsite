@@ -1,0 +1,742 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import shareImage from '../assets/wordsearch/share-player.png';
+import { appStyle, getApp } from '../data/apps';
+import { starts } from '../lib/wordsearch/starts';
+import { encodeLink } from '../lib/wordsearch/v1/link';
+import { readWords } from '../lib/wordsearch/words';
+import '../styles/wordsearch.css';
+
+const app = getApp('word-search')!;
+const garden = starts.find((s) => s.name === 'Garden')!;
+const example = encodeLink({
+  title: garden.title,
+  words: readWords(garden.words).words.map((w) => w.show),
+  level: 'easy',
+  seed: 12,
+});
+const play =
+  'https://play.google.com/store/apps/details?id=com.tahaimran.wordsearch&referrer=utm_source%3Dwebsite%26utm_medium%3Dshared_puzzle';
+
+const sizes = [
+  { id: 'large', name: 'Large' },
+  { id: 'larger', name: 'Larger' },
+  { id: 'largest', name: 'Largest' },
+];
+---
+
+<Base
+  title="A word search for you | Taha Imran"
+  description="Someone made you a word search in large print. Open the link to play it in your browser. Nothing to install, no timer."
+  image={shareImage.src}
+  noindex
+>
+  <div class="app-theme" style={appStyle(app)}>
+    <section class="stage">
+      <div class="wrap">
+        <noscript><p class="note">This page needs JavaScript to show the puzzle. Please turn it on and reload.</p></noscript>
+
+        <div id="none" class="none" hidden>
+          <h1 id="none-title">There is no puzzle in this link</h1>
+          <p class="lede" id="none-text"></p>
+          <div class="row">
+            <a class="button main" href="/make-a-word-search/">Make a word search</a>
+            <a class="quiet" href={`#${example}`}>Play an example</a>
+          </div>
+        </div>
+
+        <div id="game" class="game" data-size="large" hidden>
+          <h1 id="name" dir="auto">A word search for you</h1>
+
+          <div class="play">
+            <div class="ws-sheet">
+              <div class="ws-fit">
+                <div class="ws-frame" id="frame">
+                  <div class="ws-board" id="board">
+                    <svg class="ws-rings" viewBox="0 0 7 7" aria-hidden="true"></svg>
+                    <div class="ws-cells" id="cells" role="grid" aria-label="Letters" aria-describedby="keys"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="status" id="status" role="status"></p>
+          </div>
+
+          <div class="side">
+            <section class="words" aria-labelledby="words-title">
+              <h2 id="words-title">Words to find</h2>
+              <ul class="ws-words" id="list"></ul>
+              <p class="aside" id="different" hidden>In the grid, words have no spaces or accents.</p>
+            </section>
+
+            <fieldset class="sizes ws-noprint">
+              <legend>Letter size</legend>
+              <div>
+                {
+                  sizes.map((s) => (
+                    <label>
+                      <input type="radio" name="size" value={s.id} checked={s.id === 'large'} />
+                      <span class="card">{s.name}</span>
+                    </label>
+                  ))
+                }
+              </div>
+            </fieldset>
+            <p class="aside keys ws-noprint" id="keys">Keyboard: arrow keys to move, Enter on the first and on the last letter.</p>
+
+            <section class="after ws-noprint" id="after">
+              <div class="done" id="done" hidden>
+                <h2 id="done-title" tabindex="-1">Well done, you found every word</h2>
+                <p id="done-text"></p>
+              </div>
+              <div class="row">
+                <a class="button main" href="/make-a-word-search/">Make one for someone</a>
+                <button type="button" class="button plain" id="again" hidden>Play it again</button>
+              </div>
+              <div class="app">
+                <Image src={app.icon} alt="" width={64} height={64} densities={[1, 2]} />
+                <div>
+                  <p><strong>{app.title}</strong></p>
+                  <p>A free Android app with a new puzzle every day. It works offline.</p>
+                </div>
+                <a class="button plain" href={play}>Get it on Google Play</a>
+              </div>
+            </section>
+          </div>
+          <p class="ws-made ws-print-only">Made at tahaimran.com/make-a-word-search</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { cellLabel, drawButtons, drawWords, looksDifferent, ring, setShape, TONES } from '../lib/wordsearch/draw';
+  import { isUnwelcome } from '../lib/wordsearch/filter';
+  import { dragEnd, lineBetween } from '../lib/wordsearch/lines';
+  import { makePuzzle, type Puzzle } from '../lib/wordsearch/v1/generator';
+  import { toLetters } from '../lib/wordsearch/v1/letters';
+  import { decodeLink, type LinkData } from '../lib/wordsearch/v1/link';
+
+  type Found = [word: number, from: number, to: number];
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const game = $('game');
+  const none = $('none');
+  const frame = $('frame');
+  const board = $('board');
+  const grid = $('cells');
+  const rings = board.querySelector<SVGElement>('.ws-rings')!;
+  const status = $('status');
+  const done = $('done');
+  const again = $('again');
+
+  let data: LinkData;
+  let puzzle: Puzzle;
+  let buttons: HTMLButtonElement[] = [];
+  let items: HTMLLIElement[] = [];
+  let found: Found[] = [];
+  /** The first letter that was tapped, while waiting for the last one. */
+  let start: number | null = null;
+  let live: SVGGElement | null = null;
+  let focused = 0;
+  let size = 'large';
+
+  const howTo = () =>
+    frame.dataset.pan === 'side'
+      ? 'Swipe sideways to see the rest. Tap the first and last letter of a word.'
+      : frame.dataset.pan
+        ? 'Tap the first and last letter of a word.'
+        : 'Slide across a word, or tap its first and last letter.';
+  const say = (text: string) => (status.textContent = text);
+  const left = () => data.words.length - found.length;
+  const words = (n: number) => (n === 1 ? '1 word' : `${n} words`);
+  const spelled = (cells: number[]) => cells.map((i) => puzzle.cells[i]).join('');
+
+  // ---- Opening a link ----
+
+  function open(): void {
+    const hash = location.hash;
+    const read = decodeLink(hash);
+    let ok = false;
+    if (read && ![read.title, ...read.words].some(isUnwelcome)) {
+      try {
+        puzzle = makePuzzle(read.words.map((w) => toLetters(w).letters), read.level, read.seed);
+        data = read;
+        ok = true;
+      } catch {
+        // Falls through to the message below.
+      }
+    }
+    game.hidden = !ok;
+    none.hidden = ok;
+    if (!ok) {
+      const newer = /^#v([2-9]|\d\d)\./.test(hash);
+      $('none-title').textContent = hash.length < 2 ? 'Puzzles open from a link' : 'This link has no working puzzle';
+      $('none-text').textContent =
+        hash.length < 2
+          ? 'When someone sends you a word search, tap the link in their message and it opens here. You can also make one yourself.'
+          : newer
+            ? 'It was made with a newer version of this page. Reload the page and try again.'
+            : 'Part of the link may be missing. Open it straight from the message, or ask the person to send it again.';
+      return;
+    }
+
+    $('name').textContent = data.title || 'A word search for you';
+    setShape(board, puzzle, data.words);
+    buttons = drawButtons(grid, puzzle);
+    items = drawWords($('list'), data.words);
+    for (const li of items) li.append(Object.assign(document.createElement('span'), { className: 'visually-hidden' }));
+    $('different').hidden = !data.words.some((w) => looksDifferent(w, toLetters(w).letters));
+    start = null;
+    live = null;
+    focused = 0;
+    found = [];
+    rings.replaceChildren();
+
+    // Reloading this tab keeps the words that were found.
+    const before = history.state as { hash?: string; found?: Found[]; size?: string } | null;
+    const same = before?.hash === hash;
+    setSize(before?.size ?? 'large');
+    if (same) for (const f of before?.found ?? []) mark(...f);
+    showDone(false);
+    say(found.length ? `${words(left())} left.` : `${words(data.words.length)} to find. ${howTo()}`);
+  }
+
+  const keep = () => history.replaceState({ hash: location.hash, found, size }, '');
+
+  // ---- Letter size ----
+
+  /** A board wider or taller than the screen moves with the finger, so words are then picked by tapping. */
+  function fit(): void {
+    if (board.offsetWidth > frame.clientWidth + 1) frame.dataset.pan = 'side';
+    else if (board.offsetHeight > window.innerHeight * 0.82) frame.dataset.pan = 'tall';
+    else delete frame.dataset.pan;
+  }
+
+  function setSize(next: string): void {
+    size = ['large', 'larger', 'largest'].includes(next) ? next : 'large';
+    game.dataset.size = size;
+    game.querySelector<HTMLInputElement>(`input[value="${size}"]`)!.checked = true;
+    fit();
+  }
+
+  game.addEventListener('change', (e) => {
+    const input = e.target as HTMLInputElement;
+    if (input.name !== 'size') return;
+    setSize(input.value);
+    keep();
+    if (left() > 0) say(`${words(left())} left. ${howTo()}`);
+  });
+  window.addEventListener('resize', () => !game.hidden && fit());
+
+  // ---- Finding words ----
+
+  function drawLive(from: number, to: number): void {
+    const next = ring(from, to, puzzle.cols, 'live');
+    if (live) live.replaceWith(next);
+    else rings.append(next);
+    live = next;
+  }
+  function clearLive(): void {
+    live?.remove();
+    live = null;
+  }
+  function setStart(cell: number | null): void {
+    if (start !== null) buttons[start].removeAttribute('aria-selected');
+    start = cell;
+    if (cell === null) return clearLive();
+    buttons[cell].setAttribute('aria-selected', 'true');
+    drawLive(cell, cell);
+  }
+
+  function mark(word: number, from: number, to: number): void {
+    const line = lineBetween(from, to, puzzle);
+    const li = items[word];
+    if (!line || !li || found.some(([w]) => w === word)) return;
+    const tone = String(found.length % TONES);
+    found.push([word, from, to]);
+    rings.append(ring(from, to, puzzle.cols, Number(tone)));
+    li.dataset.tone = tone;
+    li.classList.add('found');
+    li.querySelector('.visually-hidden')!.textContent = ' (found)';
+    for (const i of line) buttons[i].setAttribute('aria-label', `${cellLabel(puzzle, i)}, part of ${data.words[word]}`);
+  }
+
+  /**
+   * Reads the line both ways and compares letters, not positions: starting from the last letter counts, and so does
+   * ANN when it is found inside ANNA.
+   */
+  function check(from: number, to: number): 'found' | 'already' | 'no' {
+    const line = lineBetween(from, to, puzzle);
+    if (!line || line.length < 2) return 'no';
+    const there = spelled(line);
+    const back = [...there].reverse().join('');
+    const all = data.words.map((w) => toLetters(w).letters);
+    const isFound = (i: number) => found.some(([w]) => w === i);
+    const word = [there, back].map((t) => all.findIndex((w, i) => w === t && !isFound(i))).find((i) => i >= 0);
+    if (word === undefined) return all.some((w) => w === there || w === back) ? 'already' : 'no';
+    mark(word, from, to);
+    keep();
+    if (left() === 0) {
+      say(`Found ${data.words[word]}. That was the last word.`);
+      showDone(true);
+    } else {
+      say(`Found ${data.words[word]}. ${words(left())} left.`);
+    }
+    return 'found';
+  }
+
+  function tap(cell: number): void {
+    if (start === null) {
+      setStart(cell);
+      say(`Starting at ${puzzle.cells[cell]}. Now the last letter of the word.`);
+      return;
+    }
+    const from = start;
+    setStart(null);
+    if (from === cell) return void say(`${words(left())} left. ${howTo()}`);
+    const result = check(from, cell);
+    if (result === 'found') return;
+    if (result === 'already') return void say('You already found that word.');
+    // Not a word: this letter may be the start of the next try, so the person does not have to tap it twice.
+    setStart(cell);
+    say(`Not a word on the list. Starting again at ${puzzle.cells[cell]}.`);
+  }
+
+  // ---- Sliding ----
+
+  let press: { cell: number; x: number; y: number; id: number } | null = null;
+  let sliding = false;
+  let end = 0;
+  let skipClick = false;
+
+  /** Where the pointer is, in cells from the board's corner. */
+  const at = (e: PointerEvent) => {
+    const box = board.getBoundingClientRect();
+    return { x: ((e.clientX - box.left) / box.width) * puzzle.cols, y: ((e.clientY - box.top) / box.height) * puzzle.rows };
+  };
+
+  board.addEventListener('pointerdown', (e) => {
+    skipClick = false;
+    if (!e.isPrimary || e.button !== 0 || (frame.dataset.pan && e.pointerType === 'touch')) return;
+    const { x, y } = at(e);
+    if (x < 0 || y < 0 || x >= puzzle.cols || y >= puzzle.rows) return;
+    press = { cell: Math.floor(y) * puzzle.cols + Math.floor(x), x: e.clientX, y: e.clientY, id: e.pointerId };
+    sliding = false;
+  });
+  board.addEventListener('pointermove', (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    if (!sliding) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) return;
+      sliding = true;
+      setStart(null);
+      board.setPointerCapture(e.pointerId);
+    }
+    const { x, y } = at(e);
+    end = dragEnd(press.cell, x, y, data.level, puzzle);
+    drawLive(press.cell, end);
+  });
+  board.addEventListener('pointerup', (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    const from = press.cell;
+    press = null;
+    if (!sliding) return;
+    sliding = false;
+    clearLive();
+    const { x, y } = at(e);
+    end = dragEnd(from, x, y, data.level, puzzle);
+    // The browser may still send a click for this slide.
+    skipClick = true;
+    setTimeout(() => (skipClick = false), 0);
+    if (from === end) return;
+    const result = check(from, end);
+    if (result === 'already') say('You already found that word.');
+    if (result === 'no') say('Not a word on the list. Try again.');
+  });
+  board.addEventListener('pointercancel', () => {
+    press = null;
+    if (sliding) clearLive();
+    sliding = false;
+  });
+
+  // Taps, and Enter or Space on a letter.
+  grid.addEventListener('click', (e) => {
+    if (skipClick) return;
+    const cell = buttons.indexOf((e.target as HTMLElement).closest('button') as HTMLButtonElement);
+    if (cell >= 0) tap(cell);
+  });
+
+  // ---- Keyboard ----
+
+  function moveFocus(cell: number): void {
+    buttons[focused].tabIndex = -1;
+    focused = cell;
+    buttons[cell].tabIndex = 0;
+  }
+  grid.addEventListener('focusin', (e) => {
+    const cell = buttons.indexOf(e.target as HTMLButtonElement);
+    if (cell >= 0) moveFocus(cell);
+  });
+  grid.addEventListener('keydown', (e) => {
+    const { cols, rows } = puzzle;
+    const row = Math.floor(focused / cols);
+    const col = focused % cols;
+    let next = focused;
+    if (e.key === 'ArrowRight') next = row * cols + Math.min(cols - 1, col + 1);
+    else if (e.key === 'ArrowLeft') next = row * cols + Math.max(0, col - 1);
+    else if (e.key === 'ArrowDown') next = Math.min(rows - 1, row + 1) * cols + col;
+    else if (e.key === 'ArrowUp') next = Math.max(0, row - 1) * cols + col;
+    else if (e.key === 'Home') next = row * cols;
+    else if (e.key === 'End') next = row * cols + cols - 1;
+    else if (e.key === 'Escape' && start !== null) {
+      setStart(null);
+      say(`${words(left())} left.`);
+      return;
+    } else return;
+    e.preventDefault();
+    buttons[next].focus();
+    if (start !== null) drawLive(start, lineBetween(start, next, puzzle) ? next : start);
+  });
+
+  // ---- The end ----
+
+  function showDone(justNow: boolean): void {
+    const all = left() === 0;
+    done.hidden = !all;
+    again.hidden = !all;
+    game.classList.toggle('finished', all);
+    const side = game.querySelector('.side')!;
+    // The message comes right under the board.
+    if (all) side.prepend($('after'));
+    else side.append($('after'));
+    if (!all) return;
+    $('done-text').textContent = data.words.length === 1 ? 'The hidden word is found.' : `All ${data.words.length} words are found.`;
+    if (!justNow) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    [...rings.children].forEach((g, i) => (g as SVGElement).style.setProperty('--wait', `${i * 90}ms`));
+    rings.classList.add('wave');
+    $('done-title').focus({ preventScroll: true });
+    done.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  }
+
+  again.addEventListener('click', () => {
+    history.replaceState({ hash: '', found: [], size }, '');
+    open();
+    $('name').scrollIntoView({ block: 'start' });
+    buttons[0].focus({ preventScroll: true });
+  });
+
+  window.addEventListener('hashchange', () => {
+    open();
+    window.scrollTo(0, 0);
+  });
+  open();
+</script>
+
+<style>
+  .stage {
+    min-height: 70vh;
+    padding-block: clamp(20px, 4vw, 56px) clamp(40px, 6vw, 80px);
+    background: var(--app-soft);
+  }
+  h1 {
+    font-size: var(--step-3);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+  }
+  .lede {
+    max-width: 46ch;
+    color: var(--ink);
+  }
+  .note {
+    font-weight: 600;
+  }
+  .none {
+    display: grid;
+    gap: 20px;
+    padding-block: clamp(20px, 6vw, 72px);
+  }
+  [hidden] {
+    display: none !important;
+  }
+
+  .game {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 20px clamp(32px, 5vw, 72px);
+  }
+  .game > h1 {
+    grid-column: 1 / -1;
+  }
+
+  .ws-board {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: pinch-zoom;
+  }
+  [data-pan] .ws-board {
+    touch-action: auto;
+  }
+  .game[data-size='large'] .ws-board {
+    --cap: 56px;
+    --letter: 0.62;
+  }
+  .game[data-size='larger'] .ws-board {
+    --cap: 64px;
+    --letter: 0.76;
+  }
+  .game[data-size='largest'] .ws-board {
+    --cell: max(60px, min(var(--fit), 76px));
+    --letter: 0.78;
+  }
+  /* A soft shade on the side where the board goes on. */
+  [data-pan='side'] {
+    background:
+      linear-gradient(to right, var(--surface) 40%, transparent) left / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--surface) 40%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to right, color-mix(in srgb, var(--ws-frame) 55%, transparent), transparent) left / 18px 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--ws-frame) 55%, transparent), transparent) right / 18px 100% no-repeat scroll,
+      var(--surface);
+  }
+  .ws-cells :global(.ws-cell) {
+    cursor: pointer;
+    touch-action: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ws-cells :global(.ws-cell:focus-visible) {
+    outline: 4px solid var(--focus);
+    outline-offset: -3px;
+    border-radius: 10px;
+  }
+  .status {
+    min-height: 3.1em;
+    margin-top: 12px;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .side {
+    display: grid;
+    gap: 26px;
+    align-content: start;
+  }
+  .words h2 {
+    margin-bottom: 10px;
+    font-size: var(--step-1);
+  }
+  .words .ws-words {
+    margin-left: -14px;
+  }
+  [data-size='larger'] .ws-words {
+    font-size: 1.45rem;
+  }
+  [data-size='largest'] .ws-words {
+    font-size: 1.7rem;
+  }
+  .ws-words :global(.found) {
+    border-color: var(--edge);
+    background: var(--fill);
+  }
+  .ws-words :global(.found .ws-word) {
+    text-decoration: line-through;
+    text-decoration-thickness: 2.5px;
+  }
+  .aside {
+    margin-top: 10px;
+    line-height: 1.45;
+  }
+  .keys {
+    margin-top: -12px;
+  }
+  @media (hover: none) {
+    .keys {
+      display: none;
+    }
+  }
+
+  .sizes {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .sizes legend {
+    padding: 0;
+    font-size: 1.125rem;
+    font-weight: 650;
+  }
+  .sizes > div {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 26rem;
+    margin-top: 8px;
+  }
+  .sizes label {
+    position: relative;
+    display: block;
+  }
+  .sizes .card {
+    display: grid;
+    place-items: center;
+    min-height: 56px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    font-weight: 650;
+  }
+  .sizes label:nth-child(2) {
+    font-size: 1.2rem;
+  }
+  .sizes label:nth-child(3) {
+    font-size: 1.35rem;
+  }
+  .sizes input:checked + .card {
+    border-color: var(--ws-frame);
+    background: var(--surface);
+  }
+  .sizes input:focus-visible + .card {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .sizes input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .after {
+    display: grid;
+    gap: 20px;
+  }
+  .done h2 {
+    font-size: var(--step-2);
+  }
+  .done h2:focus {
+    outline: none;
+  }
+  .done p {
+    margin-top: 6px;
+    font-size: 1.1875rem;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 24px;
+  }
+  .button {
+    justify-content: center;
+    min-height: 56px;
+    border: 0;
+    font: 650 1.125rem/1.2 var(--font-body);
+    cursor: pointer;
+  }
+  .button.main {
+    background: var(--app);
+    color: var(--app-on);
+  }
+  .button.plain {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--ws-frame);
+  }
+  .quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 20px;
+    border-top: 2px solid color-mix(in srgb, var(--ws-frame) 35%, transparent);
+    line-height: 1.45;
+  }
+  .app img {
+    width: 64px;
+    height: 64px;
+    border-radius: 24%;
+  }
+  .app .button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  /* One wave over the rings when the last word is found. */
+  .ws-board :global(.wave .edge) {
+    animation: wave 0.5s ease-in-out var(--wait, 0ms) 1;
+  }
+  @keyframes wave {
+    50% {
+      stroke-width: 1.06;
+    }
+  }
+
+  @media (min-width: 861px) {
+    .ws-frame {
+      margin-inline: 0;
+    }
+    .status {
+      text-align: left;
+    }
+  }
+  @media (max-width: 860px) {
+    .game {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      gap: 14px;
+    }
+  }
+  @media (max-width: 420px) {
+    .play {
+      margin-inline: -12px;
+    }
+    .status {
+      padding-inline: 12px;
+    }
+  }
+
+  @media print {
+    .stage,
+    .stage .wrap,
+    .game,
+    .side {
+      display: block;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      max-width: none;
+      background: none;
+    }
+    .status,
+    .words h2,
+    .words .aside {
+      display: none;
+    }
+    .game > h1 {
+      margin-bottom: 6mm;
+      font-size: 26pt;
+      text-align: center;
+    }
+    .words .ws-words {
+      margin-left: 0;
+    }
+    .ws-words :global(.found .ws-word) {
+      text-decoration: none;
+    }
+  }
+</style>

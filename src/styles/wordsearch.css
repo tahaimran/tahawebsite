@@ -1,0 +1,218 @@
+/* The word search board, its word list and the printed page. Used by /make-a-word-search/ and /word-search/. */
+
+:root {
+  --ws-frame: #1d4f8f;
+  --ws-live: #1f5faf;
+  --ws-live-fill: #cfe1f8;
+  /* Ring colours of the Word Search app: an edge (3:1 or more on white) and a pastel inside. */
+  --ws-e0: #d2593a;
+  --ws-f0: #ffc3b0;
+  --ws-e1: #2a86bd;
+  --ws-f1: #bfe5f9;
+  --ws-e2: #4b8f22;
+  --ws-f2: #cfedad;
+  --ws-e3: #c4417a;
+  --ws-f3: #fbc8da;
+  --ws-e4: #7c5bc4;
+  --ws-f4: #ddcdf6;
+  --ws-e5: #a87400;
+  --ws-f5: #ffe08a;
+  --ws-blend: multiply;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ws-frame: #4a7cc0;
+    --ws-live: #8ec0ff;
+    --ws-live-fill: #274a75;
+    --ws-e0: #f4a261;
+    --ws-f0: #6e3426;
+    --ws-e1: #8ecae6;
+    --ws-f1: #1f4e6b;
+    --ws-e2: #b5e48c;
+    --ws-f2: #2f5a1e;
+    --ws-e3: #f7b2bd;
+    --ws-f3: #6b2846;
+    --ws-e4: #cdb4db;
+    --ws-f4: #4a3880;
+    --ws-e5: #ffd166;
+    --ws-f5: #6b5200;
+    --ws-blend: normal;
+  }
+}
+
+/* .ws-fit measures the room there is; cells are as big as it allows, up to --cap. */
+.ws-fit {
+  container-type: inline-size;
+}
+.ws-frame {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 4px;
+  border: 4px solid var(--ws-frame);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: auto hidden;
+}
+.ws-board {
+  --cap: 48px;
+  --letter: 0.62;
+  --fit: calc((100vw - 64px) / var(--cols));
+  --cell: min(var(--fit), var(--cap));
+  position: relative;
+  width: calc(var(--cell) * var(--cols));
+}
+@supports (width: 1cqw) {
+  .ws-board {
+    --fit: calc((100cqw - 16px) / var(--cols));
+  }
+}
+.ws-cells {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-auto-rows: var(--cell);
+}
+.ws-row {
+  display: contents;
+}
+.ws-cell {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: calc(var(--cell) * var(--letter));
+  font-weight: 650;
+  line-height: 1;
+}
+.ws-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+}
+.ws-ring {
+  mix-blend-mode: var(--ws-blend);
+}
+.ws-ring line {
+  stroke-linecap: round;
+}
+.ws-ring .edge {
+  stroke: var(--edge);
+  stroke-width: 0.86;
+}
+.ws-ring .fill {
+  stroke: var(--fill);
+  stroke-width: 0.75;
+}
+[data-tone='0'] { --edge: var(--ws-e0); --fill: var(--ws-f0); }
+[data-tone='1'] { --edge: var(--ws-e1); --fill: var(--ws-f1); }
+[data-tone='2'] { --edge: var(--ws-e2); --fill: var(--ws-f2); }
+[data-tone='3'] { --edge: var(--ws-e3); --fill: var(--ws-f3); }
+[data-tone='4'] { --edge: var(--ws-e4); --fill: var(--ws-f4); }
+[data-tone='5'] { --edge: var(--ws-e5); --fill: var(--ws-f5); }
+[data-tone='live'] { --edge: var(--ws-live); --fill: var(--ws-live-fill); }
+
+/* Capitals, so the shapes match the letters in the grid. */
+.ws-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+.ws-words li {
+  padding: 5px 14px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  overflow-wrap: anywhere;
+}
+
+.ws-print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  :root {
+    --bg: #fff;
+    --surface: #fff;
+    --ink: #000;
+    --muted: #000;
+    --line: #000;
+    --ws-frame: #000;
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+  }
+  .site-header,
+  .site-footer,
+  .skip,
+  .ws-noprint,
+  .ws-rings {
+    display: none !important;
+  }
+  .ws-print-only {
+    display: block;
+  }
+  .ws-sheet {
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .ws-sheet .ws-title {
+    margin: 0 0 6mm;
+    font-size: 26pt;
+    text-align: center;
+  }
+  /*
+   * One page: the board gets what the title and the word list leave. Sizes are for the smaller of the two papers each
+   * way: A4 is 182mm wide inside the margins, Letter 251mm tall. 50mm is for a title of two lines and the last line.
+   */
+  .ws-board {
+    --cell: min(176mm / var(--cols), (201mm - 8.5mm * var(--list-rows, 3)) / var(--rows), 24mm) !important;
+    --letter: 0.64 !important;
+  }
+  .ws-frame {
+    max-width: none;
+    padding: 1.5mm;
+    border-width: 0.8mm;
+    border-radius: 4mm;
+    overflow: visible;
+  }
+  .ws-words {
+    display: block;
+    columns: var(--list-cols, 3);
+    column-gap: 4mm;
+    margin-top: 7mm;
+    font-size: 16pt;
+    line-height: 1.2;
+  }
+  .ws-words li {
+    padding: 0.8mm 2mm;
+    border: 0;
+    break-inside: avoid;
+  }
+  .ws-made {
+    margin-top: 6mm;
+    font-size: 11pt;
+    text-align: center;
+  }
+}

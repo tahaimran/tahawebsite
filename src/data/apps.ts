@@ -76,7 +76,7 @@ export const apps: App[] = [
   {
     slug: 'habits',
     name: 'Habits',
-    title: 'Habit Tracker: Streak & Widget',
+    title: 'Habit Tracker: Streak Counter',
     tagline: 'Habit tracker for daily routines, streaks, reminders and a home screen widget.',
     intro:
       'Build habits one small check-in at a time. Track yes/no, count and timed habits, keep your streak alive, and tick things off right from your home screen.',
@@ -314,7 +314,7 @@ export const apps: App[] = [
   {
     slug: 'quizora',
     name: 'Quizora',
-    title: 'Quizora: Trivia Quiz Offline',
+    title: 'Quiz Offline: Trivia - Quizora',
     tagline: 'Offline general knowledge quiz games: daily trivia challenge, IQ and movie trivia.',
     intro:
       'More than 3,000 trivia questions that live on your phone, a new Daily Challenge every day, and a short "Did you know?" after every answer. No account and no internet needed.',
