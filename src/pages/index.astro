@@ -61,9 +61,18 @@ const principles = [
                   <li>{h}</li>
                 ))}
               </ul>
-              <a class="button app-button" href={`/apps/${app.slug}/`}>
-                About {app.name}
-              </a>
+              <div class="row-actions">
+                {
+                  app.playUrl && (
+                    <a class="button app-button" href={app.playUrl} aria-label={`Get ${app.name} on Google Play`}>
+                      Get it on Google Play
+                    </a>
+                  )
+                }
+                <a class={app.playUrl ? 'quiet' : 'button app-button'} href={`/apps/${app.slug}/`}>
+                  About {app.name}
+                </a>
+              </div>
             </div>
             <div class="row-shots" aria-hidden="true">
               {[0, 2, 4].map((n) => (
@@ -200,6 +209,12 @@ const principles = [
     background: var(--surface);
     font-size: var(--step--1);
     font-weight: 600;
+  }
+  .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
   }
   .app-button {
     background: var(--app);
